@@ -1,0 +1,108 @@
+--- a/app/src/main/java/com/joysnap/controller/service/JoySnapAccessibilityService.kt
++++ b/app/src/main/java/com/joysnap/controller/service/JoySnapAccessibilityService.kt
+@@ -474,8 +474,11 @@
+                     val effectiveSpeed = if (isTempSlowMode) config.cursorSpeedLow else config.activeCursorSpeed
+                     val precisionScale = if (isPrecisionMode && !isTempSlowMode) PRECISION_SPEED_MULTIPLIER else 1f
+                     val stepPx = effectiveSpeed * density * baseFactor * precisionScale
+-                    rawX = (rawX + nx * stepPx).coerceIn(1f, (screenWidth - 1).toFloat())
+-                    rawY = (rawY + ny * stepPx).coerceIn(1f, (screenHeight - 1).toFloat())
++                    // 光标停在屏幕最边缘时会被系统手势区/圆角吞掉，且光标图形有一半在屏外；
++                    // 统一留出安全边距，避免“边缘滞留”和点不到的问题。
++                    val edgeMargin = pointerEdgeMarginPx()
++                    rawX = (rawX + nx * stepPx).coerceIn(edgeMargin, (screenWidth - edgeMargin).coerceAtLeast(edgeMargin))
++                    rawY = (rawY + ny * stepPx).coerceIn(edgeMargin, (screenHeight - edgeMargin).coerceAtLeast(edgeMargin))
+                     cursorActivated = true
+                     if (currentImeRect != null) {
+                         userMovedCursorSinceImeOpen = true
+@@ -601,10 +604,24 @@
+ 
+     override fun onConfigurationChanged(newConfig: Configuration) {
+         super.onConfigurationChanged(newConfig)
++        val oldWidth = screenWidth
++        val oldHeight = screenHeight
+         updateScreenMetrics()
+-        rawX = rawX.coerceIn(1f, (screenWidth - 1).toFloat())
+-        rawY = rawY.coerceIn(1f, (screenHeight - 1).toFloat())
+-        DebugLogger.log("SERVICE", "onConfigurationChanged screen=${screenWidth}x${screenHeight}")
++        if (oldWidth > 0 && oldHeight > 0 && (oldWidth != screenWidth || oldHeight != screenHeight)) {
++            // 旋转后按相对位置重映射，不能只用旧竖屏坐标去 clamp 新横屏尺寸，否则会贴到新屏幕边缘。
++            val margin = pointerEdgeMarginPx()
++            rawX = (rawX / oldWidth * screenWidth)
++                .coerceIn(margin, (screenWidth - margin).coerceAtLeast(margin))
++            rawY = (rawY / oldHeight * screenHeight)
++                .coerceIn(margin, (screenHeight - margin).coerceAtLeast(margin))
++        } else {
++            rawX = rawX.coerceIn(1f, (screenWidth - 1).toFloat())
++            rawY = rawY.coerceIn(1f, (screenHeight - 1).toFloat())
++        }
++        DebugLogger.log(
++            "SERVICE",
++            "onConfigurationChanged screen=${screenWidth}x${screenHeight} cursor=(${rawX.toInt()},${rawY.toInt()})"
++        )
+         scheduleScreenScan(immediate = true, reason = "config_changed")
+     }
+ 
+@@ -991,13 +1008,18 @@
+         val binding = if (gamepadButton != null) config.buttonBindings[gamepadButton] else null
+ 
+         // 1. 暂停 / 恢复游戏直通快捷键（无论是否处于暂停状态都优先响应）
+-        val isPauseTrigger = (binding?.tap?.action == ButtonAction.TOGGLE_PAUSE && !binding.hasSecondarySlots) ||
++        // 若暂停键同时配置了长按/拖拽（例如 View 短按暂停、长按切换自由光标/焦点直跳），
++        // 接管状态下交给下方三插槽引擎处理；暂停状态下则按下立即恢复，避免卡在直通模式出不来。
++        val isPauseButton = binding?.tap?.action == ButtonAction.TOGGLE_PAUSE ||
+             (gamepadButton == null && keyCode == config.pauseToggleKeyCode)
+-        if (isPauseTrigger) {
+-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+-                togglePause()
+-            }
+-            return true
++        if (isPauseButton) {
++            val handleImmediately = isPaused || binding == null || !binding.hasSecondarySlots
++            if (handleImmediately) {
++                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
++                    togglePause()
++                }
++                return true
++            }
+         }
+ 
+         if (isPaused) {
+@@ -3339,8 +3361,11 @@
+             cursorActivated = true
+             refreshOverlayVisuals()
+         } else if (prev != null) {
+-            DebugLogger.log("FOCUS", "edge reached in dir=$direction -> auto small scroll")
+-            performSwipeScroll(direction, customRatioScale = 0.55f)
++            // 边缘连续翻页必须等上一次手势完成，否则 dispatchGesture 会取消正在进行的滑动。
++            if (!scrollGestureInFlight) {
++                DebugLogger.log("FOCUS", "edge reached in dir=$direction -> auto small scroll")
++                performSwipeScroll(direction, customRatioScale = 0.55f)
++            }
+         }
+     }
+ 
+@@ -3430,6 +3455,12 @@
+         overrideDurationMs: Int? = null,
+         overrideEndPauseMs: Int? = null
+     ) {
++        // 同一时间只允许一个滑动手势。旧代码在边缘连发时会每 145ms 重叠派发，
++        // 新手势取消旧手势，造成翻页黏滞和看似无响应。
++        if (scrollGestureInFlight) {
++            DebugLogger.log("SCROLL", "skip dir=$direction (gesture already in flight)")
++            return
++        }
+         val isVertical = (direction == NavDirection.UP || direction == NavDirection.DOWN)
+         val baseRatio = overrideRatio ?: if (isVertical) config.scrollVerticalRatio else config.scrollHorizontalRatio
+         val maxRatio = if (isVertical) 0.85f else 0.90f
+@@ -3878,6 +3909,11 @@
+         }
+     }
+ 
++    private fun pointerEdgeMarginPx(): Float {
++        val shortSide = minOf(screenWidth, screenHeight).toFloat()
++        return (10f * density).coerceAtMost(shortSide * 0.05f).coerceAtLeast(1f)
++    }
++
+     private fun logConnectedInputDevices() {
+         val devices = inputManager.inputDeviceIds
+             .map { inputManager.getInputDevice(it) }

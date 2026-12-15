@@ -1,0 +1,58 @@
+--- a/app/src/main/java/com/joysnap/controller/model/ButtonAction.kt
++++ b/app/src/main/java/com/joysnap/controller/model/ButtonAction.kt
+@@ -136,6 +136,7 @@
+     // 系统与多任务
+     BACK("[系统] 返回上一页", "[System] Back", "返回", "Back"),
+     HOME("[系统] 回到桌面", "[System] Home", "回桌面", "Home"),
++    OPEN_DAIJISHOU("[系统] 打开 Daijishō 游戏桌面", "[System] Open Daijishō", "Daijishō", "Daijishō"),
+     RECENTS("[系统] 打开后台多任务", "[System] Recents", "多任务", "Recents"),
+     SWITCH_LAST_APP("[系统] 闪切上一个应用", "[System] Switch Last App", "切上个App", "LastApp"),
+     SPLIT_SCREEN("[系统] 切换分屏模式", "[System] Split Screen", "分屏", "Split"),
+--- a/app/src/main/java/com/joysnap/controller/service/JoySnapAccessibilityService.kt
++++ b/app/src/main/java/com/joysnap/controller/service/JoySnapAccessibilityService.kt
+@@ -1022,6 +1022,14 @@
+             }
+         }
+ 
++        // 一键进入 Daijishō：即使处于游戏直通模式也优先响应，确保在 Lawnchair 等桌面下可用
++        if (isPaused && binding?.tap?.action == ButtonAction.OPEN_DAIJISHOU) {
++            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
++                openDaijishou()
++            }
++            return true
++        }
++
+         if (isPaused) {
+             return false
+         }
+@@ -1451,6 +1459,7 @@
+             ButtonAction.SEARCH_FOCUS -> performSearchFocus()
+             ButtonAction.BACK -> forwardGlobalAction(GLOBAL_ACTION_BACK, "BACK", "mapped_btn")
+             ButtonAction.HOME -> forwardGlobalAction(GLOBAL_ACTION_HOME, "HOME", "mapped_btn")
++            ButtonAction.OPEN_DAIJISHOU -> openDaijishou()
+             ButtonAction.RECENTS -> forwardGlobalAction(GLOBAL_ACTION_RECENTS, "RECENTS", "mapped_btn")
+             ButtonAction.SWITCH_LAST_APP -> executeRadialAction(RadialAction.SWITCH_LAST_APP)
+             ButtonAction.SPLIT_SCREEN -> executeRadialAction(RadialAction.SPLIT_SCREEN)
+@@ -1826,6 +1835,22 @@
+         }
+     }
+ 
++    private fun openDaijishou() {
++        runCatching {
++            val intent = Intent().apply {
++                setClassName(
++                    "com.magneticchen.daijishou",
++                    "com.magneticchen.daijishou.activities.BootstrapActivity"
++                )
++                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
++            }
++            startActivity(intent)
++            DebugLogger.log("APP", "open Daijishou ok")
++        }.onFailure {
++            DebugLogger.log("APP", "open Daijishou failed: ${it.message}")
++            overlayView?.showBadge(L10n.t("打开 Daijishō 失败", "Failed to open Daijishō"), 1400L)
++        }
++    }
+ 
+     private fun findSearchNodeRecursive(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+         if (depth > 18) return null

@@ -1,0 +1,13 @@
+/build/
+*.apk
+*.jar
+*.log
+*.keystore
+*.jks
+.env*
+private/
+local.properties
+*.zip
+*.rom
+*.keys
+*.sav
