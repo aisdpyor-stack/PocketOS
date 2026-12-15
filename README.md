@@ -1,55 +1,64 @@
+**English** · [简体中文](README.zh-CN.md)
+
 # PocketOS
 
-**把日常用的 Android 手机变成一台插上手柄就能玩的掌机。**
+**Turn your everyday Android phone into a gaming handheld when you plug in a controller.**
 
-PocketOS 是一套免 Root 的配置方案，附带旋转控制程序和手柄补丁。它保留手机原有系统，用两个桌面分工。日常打开 Lawnchair，接上手柄后由 Automation 打开 Daijishō。游戏在手机上运行，电脑只负责部署和维护。
+PocketOS uses two launchers on your existing Android installation. Lawnchair handles everyday use. When you connect a controller, Automation opens Daijishō, your game library. Games run on the phone. You only need a computer for setup and maintenance. No root access is required.
 
-> **实验性项目** · 参考设备为 vivo X100（V2309A，OriginOS 5 / Android 15）和 GameSir X5 Lite。两条规则已分别手动运行，270° 全屏视频已验证。真实插拔全流程、拔线后监听存活和实体光标操作还需要验证。
+> **Experimental** · The reference setup pairs a vivo X100 (V2309A, OriginOS 5 / Android 15) with a GameSir X5 Lite. Both USB rules have been run manually, and full-screen video has been tested at 270°. We still need to verify the full plug-and-unplug sequence, whether the listener survives USB cable removal, and how the cursor responds to the physical controller.
 
-## 为什么要写这个工具？
+## Why does screen rotation need a helper?
 
-把 USB-C 接口放在左手边时，这台 X100 需要旋转到 270°。但即使 Android 的 `user_rotation` 已经是 `3`，Daijishō 仍会请求感应横屏，让画面回到 90°。只查设置值，很容易以为问题解决了。
+With the USB-C port on the left, the X100 needs a 270° rotation. Even when Android reports `user_rotation=3`, Daijishō can request sensor-based landscape mode and flip the display back to 90°. Checking the setting alone can miss an upside-down screen.
 
-PocketOS 在手柄接入期间临时让系统遵循用户指定的方向。手柄移除后释放这项策略，避免把其他应用也长期锁死。
+The helper temporarily tells Android to honor your chosen orientation while the controller is connected. It releases that policy on disconnect so other apps can rotate normally.
 
-| 场景 | 由 Automation 执行 | 由手机端辅助程序执行 |
+| Event | Automation rule | On-device helper |
 | --- | --- | --- |
-| 接入 | 打开 Daijishō，设为 270°，写入信号 1 | 核对 X5 Lite 的 VID/PID 后启用固定方向 |
-| 拔出 | 返回 Lawnchair，设为竖屏，写入信号 0 | 恢复系统默认方向策略 |
+| Connect | Open Daijishō, set 270°, and write signal `1` | Check the X5 Lite’s USB vendor and product IDs before locking rotation |
+| Disconnect | Return to Lawnchair, set portrait mode, and write signal `0` | Restore the system’s default rotation policy |
 
-**注意**　Automation 的 USB 广播规则是通用的，其他 USB 外设也可能触发桌面切换。设备识别只保护辅助程序的强制锁定步骤。
+**USB device matching only applies to the helper.** Automation listens for generic USB broadcasts, so other USB accessories can also trigger a launcher switch.
 
-## 从哪里开始？
+## Getting started
 
-1. **先搭好两个桌面。** 按 [桌面与游戏库指南](docs/library.md) 配置一个游戏平台，确认能进入游戏并正常返回。只想用游戏库，可以停在这里。
-2. **再配置 USB 自动化。** 按 [接入、断开与回退](docs/setup.md) 添加两条规则。先手动运行，确认目标应用和旋转方向符合自己的设备。
-3. **遇到强制反向再部署监听器。** 当前脚本限定 V2309A，使用 Windows、PowerShell 7、JDK 17 和 Android SDK。需要 USB 调试，手机重启后需重新连接电脑启动一次。
-4. **可选的手柄光标。** [JoySnap 补丁与按键表](docs/joysnap.md) 提供前端快捷键、横竖屏光标重映射和翻页保护。使用原生手柄的游戏可切换直通模式。
+The detailed guides linked below are in Simplified Chinese.
 
-### 在仓库根目录运行
+1. **Set up both launchers.** Follow the [launcher and game library guide](docs/library.md) to add one platform. Launch a game and return to the library. If you only want a game library, you can stop here.
+2. **Configure USB automation.** Add both rules from the [setup and rollback guide](docs/setup.md). Run each manually to check that the correct app opens and the screen faces the right way.
+3. **Add the rotation listener if the screen flips.** The deployment script currently targets the V2309A only. It requires Windows, PowerShell 7, JDK 17, the Android SDK, and USB debugging. After each phone reboot, reconnect to the computer and start the listener again.
+4. **Optionally control the cursor with your gamepad.** The [JoySnap patches and button mappings](docs/joysnap.md) add a Daijishō shortcut, remap cursor coordinates when the display rotates, and prevent overlapping swipe gestures. Switch to passthrough mode for games with native controller support.
 
-先按安装指南配置环境变量和两条规则。构建仅在电脑上进行，`start` 会向手机复制程序并以 ADB shell 身份运行。
+### Build and run the listener
+
+Set the environment variables and configure both rules in the setup guide first. Run these commands from the repository root. The build runs on your computer. The `start` command copies the helper to the phone and runs it as the ADB shell user.
 
 ```powershell
 pwsh -NoProfile -File tools/build-rotation.ps1
 pwsh -NoProfile -File tools/rotation.ps1 start
 pwsh -NoProfile -File tools/rotation.ps1 status
+```
+
+To stop the listener, reconnect the phone and run:
+
+```powershell
 pwsh -NoProfile -File tools/rotation.ps1 stop
 ```
 
-## 哪些已经验证？
+## What has been tested?
 
-| 项目 | 当前证据 |
+| Area | Result |
 | --- | --- |
-| 双桌面 | 两条规则手动运行后，分别进入游戏前端和日常桌面，信号为 1 和 0 |
-| 方向与视频 | 主屏实测 ROTATION_270，Bilibili HD 全屏播放，ADB 模拟双击暂停和恢复成功 |
-| 构建 | 公开脚本生成的程序与参考机部署版本 SHA-256 一致 |
-| 实体手柄 | 仍待验证完整插拔、左右方向、实体按键、手指触控、长时间运行和重启恢复 |
+| Launcher switching | Running the rules manually opened Daijishō and Lawnchair and wrote signals `1` and `0`, respectively. |
+| Rotation and video | The primary display reported `ROTATION_270`. Bilibili HD played full-screen video, and simulated double taps over ADB paused and resumed playback. |
+| Build | The public build script produced a JAR with the same SHA-256 hash as the one deployed on the reference phone. |
+| Physical controller | Plugging and unplugging, left/right orientation, hardware buttons, finger input, extended use, and recovery after reboot still need testing. |
 
-参见 [实验记录与验收清单](docs/testing.md)。欢迎提交其他机型的实测结果。请只附系统版本、手柄型号、复现步骤和必要的脱敏读数。
+See the [test notes and checklist](docs/testing.md). Reports from other devices are welcome. Please include only your OS version, controller model, steps to reproduce, and relevant readings with personal information removed.
 
-## 许可与致谢
+## License and credits
 
-本项目的原创代码和文档采用 [MIT](LICENSE)。JoySnap 补丁保留[上游许可](reference/JoySnap-LICENSE.txt)。感谢 [Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Daijishō](https://github.com/TapiocaFox/Daijishou)、[JoySnap](https://github.com/water-fall-lu/JoySnap) 和 Automation 的开发者。
+Original code and documentation are available under the [MIT License](LICENSE). The JoySnap patches retain the [upstream license](reference/JoySnap-LICENSE.txt). Thanks to the developers of [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), [Daijishō](https://github.com/TapiocaFox/Daijishou), [JoySnap](https://github.com/water-fall-lu/JoySnap), and Automation.
 
-项目不分发第三方 APK、游戏、固件、密钥或个人配置。请使用自己有权使用的内容。
+PocketOS does not distribute third-party APKs, games, firmware, keys, or personal configurations. Use only content you have the right to use.
