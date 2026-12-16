@@ -31,12 +31,12 @@ $adb = "$env:ANDROID_HOME/platform-tools/adb.exe"
 | 步骤 | 接入 | 断开 |
 | --- | --- | --- |
 | 广播 | android.hardware.usb.action.USB_DEVICE_ATTACHED | android.hardware.usb.action.USB_DEVICE_DETACHED |
-| 启动另一个程序 | com.magneticchen.daijishou / com.magneticchen.daijishou.activities.BootstrapActivity | app.lawnchair / app.lawnchair.LawnchairLauncher |
+| 启动另一个程序 | com.magneticchen.daijishou / com.magneticchen.daijishou.activities.BootstrapActivity | com.bbk.launcher2 / com.bbk.launcher2.Launcher |
 | System · Int | accelerometer_rotation = 0 | accelerometer_rotation = 0 |
 | System · Int | user_rotation = 3 | user_rotation = 0 |
 | Global · String | pocketos_x5 = 1 | pocketos_x5 = 0 |
 
-长按规则，依次手动运行接入、断开。核对前台和信号。断开后的参考行为是竖屏锁定。若日常使用其他桌面，请先替换断开动作。手动运行只能验证规则，不能证明硬件已识别。
+长按规则，依次手动运行接入、断开。核对前台和信号。断开后的参考行为是竖屏锁定。这里的断开目标只适用于参考 vivo 机型。在系统设置里将默认 HOME 设为日常桌面，其他机型必须先替换断开目标。手柄长按 MODE 使用独立的 JoySnap 补丁打开 Lawnchair。手动运行只能验证规则，不能证明硬件已识别。
 
 ## 监听器
 

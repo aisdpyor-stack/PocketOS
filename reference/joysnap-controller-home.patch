@@ -1,0 +1,49 @@
+--- a/app/src/main/java/com/joysnap/controller/service/JoySnapAccessibilityService.kt
++++ b/app/src/main/java/com/joysnap/controller/service/JoySnapAccessibilityService.kt
+@@ -1022,10 +1022,13 @@
+             }
+         }
+ 
+-        // 一键进入 Daijishō：即使处于游戏直通模式也优先响应，确保在 Lawnchair 等桌面下可用
++        // In passthrough, wait for release so MODE still has two actions.
+         if (isPaused && binding?.tap?.action == ButtonAction.OPEN_DAIJISHOU) {
+-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+-                openDaijishou()
++            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
++                if (binding.longPress.action == ButtonAction.HOME &&
++                    event.eventTime - event.downTime >= LONG_HOLD_DELAY_MS) {
++                    openControllerHome()
++                } else openDaijishou()
+             }
+             return true
+         }
+@@ -1458,7 +1461,7 @@
+             ButtonAction.IME_SUBMIT -> performImeSubmit()
+             ButtonAction.SEARCH_FOCUS -> performSearchFocus()
+             ButtonAction.BACK -> forwardGlobalAction(GLOBAL_ACTION_BACK, "BACK", "mapped_btn")
+-            ButtonAction.HOME -> forwardGlobalAction(GLOBAL_ACTION_HOME, "HOME", "mapped_btn")
++            ButtonAction.HOME -> openControllerHome()
+             ButtonAction.OPEN_DAIJISHOU -> openDaijishou()
+             ButtonAction.RECENTS -> forwardGlobalAction(GLOBAL_ACTION_RECENTS, "RECENTS", "mapped_btn")
+             ButtonAction.SWITCH_LAST_APP -> executeRadialAction(RadialAction.SWITCH_LAST_APP)
+@@ -1833,6 +1836,20 @@
+         } else {
+             overlayView?.showBadge(L10n.t("当前页面未检测到搜索框", "No search box found on this page"), 1200L)
+         }
++    }
++
++    private fun openControllerHome() {
++        val x5 = InputDevice.getDeviceIds().any { id ->
++            InputDevice.getDevice(id)?.let { it.vendorId == 13623 && it.productId == 4374 } == true
++        }
++        if (x5 && runCatching {
++            startActivity(Intent(Intent.ACTION_MAIN).apply {
++                addCategory(Intent.CATEGORY_HOME)
++                setClassName("app.lawnchair", "app.lawnchair.LawnchairLauncher")
++                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
++            })
++        }.isSuccess) return
++        forwardGlobalAction(GLOBAL_ACTION_HOME, "HOME", "mapped_btn")
+     }
+ 
+     private fun openDaijishou() {
