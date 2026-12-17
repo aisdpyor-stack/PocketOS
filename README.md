@@ -63,3 +63,5 @@ See the [test notes and checklist](docs/testing.md). Reports from other devices 
 Original code and documentation are available under the [MIT License](LICENSE). The JoySnap patches retain the [upstream license](reference/JoySnap-LICENSE.txt). Thanks to the developers of [Lawnchair](https://github.com/LawnchairLauncher/lawnchair), [Daijishō](https://github.com/TapiocaFox/Daijishou), [JoySnap](https://github.com/water-fall-lu/JoySnap), and Automation.
 
 PocketOS does not distribute third-party APKs, games, firmware, keys, or personal configurations. Use only content you have the right to use.
+
+See [ADB diagnostics](docs/diagnostics.md) and the [local two-model workflow](docs/workflow.md).

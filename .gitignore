@@ -11,3 +11,8 @@ local.properties
 *.rom
 *.keys
 *.sav
+
+__pycache__/
+*.pyc
+opencode.jsonc
+.agent-handoff/

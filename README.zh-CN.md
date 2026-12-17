@@ -56,3 +56,5 @@ pwsh -NoProfile -File tools/rotation.ps1 stop
 本项目的原创代码和文档采用 [MIT](LICENSE)。JoySnap 补丁保留[上游许可](reference/JoySnap-LICENSE.txt)。感谢 [Lawnchair](https://github.com/LawnchairLauncher/lawnchair)、[Daijishō](https://github.com/TapiocaFox/Daijishou)、[JoySnap](https://github.com/water-fall-lu/JoySnap) 和 Automation 的开发者。
 
 项目不分发第三方 APK、游戏、固件、密钥或个人配置。请使用自己有权使用的内容。
+
+参阅 [ADB 实机诊断](docs/diagnostics.md) 和 [本地双模型工作流](docs/workflow.md)。
